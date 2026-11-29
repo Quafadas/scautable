@@ -109,10 +109,15 @@ object SchemaReader:
       while rs.next() do all += rs.getString("TABLE_NAME")
       end while
       rs.close()
-      val lower = table.toLowerCase
-      all.filter(t => t.toLowerCase.contains(lower) || levenshtein(t.toLowerCase, lower) <= 3).toSeq
+      nearMisses(all.toSeq, table)
     catch case _: Exception => Seq.empty
   end nearMissTables
+
+  /** Names that contain `target` or are within edit distance 3 of it, ignoring case. */
+  private[db] def nearMisses(candidates: Seq[String], target: String): Seq[String] =
+    val lower = target.toLowerCase
+    candidates.filter(t => t.toLowerCase.contains(lower) || levenshtein(t.toLowerCase, lower) <= 3)
+  end nearMisses
 
   private def levenshtein(a: String, b: String): Int =
     val m = a.length
