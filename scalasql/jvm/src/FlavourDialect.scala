@@ -9,6 +9,9 @@ import io.github.quafadas.scautable.db.{DbFlavour, H2, MsSqlServer, Postgres}
   */
 trait FlavourDialect[F <: DbFlavour]:
   def dialect: DialectConfig
+
+  /** Quote an identifier so the database takes it literally (spaces, reserved words, any case). Standard SQL double quotes by default. */
+  def quoteIdentifier(name: String): String = "\"" + name.replace("\"", "\"\"") + "\""
 end FlavourDialect
 
 object FlavourDialect:
@@ -22,5 +25,6 @@ object FlavourDialect:
 
   given FlavourDialect[MsSqlServer] with
     def dialect: DialectConfig = scalasql.MsSqlDialect
+    override def quoteIdentifier(name: String): String = "[" + name.replace("]", "]]") + "]"
   end given
 end FlavourDialect
