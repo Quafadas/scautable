@@ -1,7 +1,7 @@
 package io.github.quafadas.scautable.scalasql
 
 import scala.quoted.*
-import io.github.quafadas.scautable.db.{DB, DbFlavour, ColumnMeta, SchemaReader, SchemaSnapshot, ConnectionResolver}
+import io.github.quafadas.scautable.db.{DB, DbFlavour, ColumnMeta, SchemaReader, SchemaMacros, ConnectionResolver}
 import scalasql.query.{Table, TableRef, Column}
 import scalasql.core.{Queryable, DialectTypeMappers, Expr as SExpr}
 
@@ -15,7 +15,6 @@ import scalasql.core.{Queryable, DialectTypeMappers, Expr as SExpr}
   * import io.github.quafadas.scautable.db.*
   * import io.github.quafadas.scautable.scalasql.*
   *
-  * // Schema inferred at compile time; `connection` returns a live DbApi built from the same
   * // Schema inferred at compile time; `connection` returns a live DbApi built from the same
   * // SCAUTABLE_DB_URL / _USER / _PASSWORD env vars, connected lazily on first use.
   * val countries = DB.sqlTable[H2]("country")
@@ -73,14 +72,7 @@ private object SqlTableMacro:
       case Right(parts) => parts
       case Left(msg)    => report.throwError(msg)
 
-    val cols = readSchema(
-      s"table:$tableName",
-      (url, user, pass) =>
-        val conn = ConnectionResolver.openConnectionWith(url, user, pass)
-        try SchemaReader.forTable(conn, catalog, schema, table)
-        finally conn.close()
-        end try
-    )
+    val cols = SchemaMacros.readSchema(s"table:$tableName", conn => SchemaReader.forTable(conn, catalog, schema, table))
 
     // scalasql renders `schemaName + "." + table`, so a catalog rides along in the schema slot: "OtherDb.dbo".
     val qualifier = (catalog.toList ++ schema.toList).mkString(".")
@@ -110,84 +102,6 @@ private object SqlTableMacro:
     }
   end connectionOnlyImpl
 
-  // ---------------------------------------------------------------------------
-  // Helpers (mirror the private helpers in DB)
-  // ---------------------------------------------------------------------------
-
-  private def readSchema(key: String, live: (String, Option[String], Option[String]) => Seq[ColumnMeta])(using q: Quotes): Seq[ColumnMeta] =
-    import q.reflect.*
-    ConnectionResolver.resolveAtCompileTime() match
-      case Some((url, user, pass)) =>
-        try live(url, user, pass)
-        catch
-          case ex: Exception =>
-            report.throwError(s"Schema read failed: ${ex.getMessage}")
-      case None =>
-        val snapshotPath = ConnectionResolver.snapshotPath()
-        SchemaSnapshot.load(key, snapshotPath) match
-          case Some(cols) => cols
-          case None       =>
-            loadFromClasspath(key, SchemaSnapshot.defaultSnapshotPath) match
-              case Some(cols) => cols
-              case None       =>
-                report.throwError(
-                  s"""Cannot infer DB schema for '$key': no live connection and no snapshot found.
-                     |
-                     |To fix, choose one of:
-                     |  A) Set environment variable ${ConnectionResolver.urlEnvVar} to a JDBC URL.
-                     |     Optionally set ${ConnectionResolver.userEnvVar} and ${ConnectionResolver.passwordEnvVar}.
-                     |  B) Commit a snapshot file produced by SchemaSnapshot.write().
-                     |""".stripMargin
-                )
-        end match
-    end match
-  end readSchema
-
-  private def loadFromClasspath(key: String, resourceName: String): Option[Seq[ColumnMeta]] =
-    try
-      val url = getClass.getClassLoader.getResource(resourceName)
-      if url == null then None
-      else
-        val content = scala.io.Source.fromURL(url).mkString
-        SchemaSnapshot.parseSnapshotJson(content, key)
-      end if
-    catch case _: Exception => None
-  end loadFromClasspath
-
-  private def jdbcTypeToTypeRepr(col: ColumnMeta)(using q: Quotes): q.reflect.TypeRepr =
-    import q.reflect.*
-    import java.sql.Types.*
-
-    val base: TypeRepr = col.jdbcType match
-      case TINYINT | SMALLINT | INTEGER                                                  => TypeRepr.of[Int]
-      case BIGINT                                                                        => TypeRepr.of[Long]
-      case REAL | FLOAT                                                                  => TypeRepr.of[Float]
-      case DOUBLE                                                                        => TypeRepr.of[Double]
-      case NUMERIC | DECIMAL                                                             => TypeRepr.of[BigDecimal]
-      case BOOLEAN | BIT                                                                 => TypeRepr.of[Boolean]
-      case CHAR | VARCHAR | LONGVARCHAR | NCHAR | NVARCHAR | LONGNVARCHAR | CLOB | NCLOB =>
-        TypeRepr.of[String]
-      case DATE                                      => TypeRepr.of[java.time.LocalDate]
-      case TIMESTAMP                                 => TypeRepr.of[java.time.LocalDateTime]
-      case TIMESTAMP_WITH_TIMEZONE                   => TypeRepr.of[java.time.Instant]
-      case BINARY | VARBINARY | LONGVARBINARY | BLOB => TypeRepr.of[Array[Byte]]
-      case OTHER if col.dbTypeName == "uuid"         => TypeRepr.of[java.util.UUID]
-      case OTHER if col.dbTypeName == "json"         => TypeRepr.of[String]
-      case OTHER if col.dbTypeName == "jsonb"        => TypeRepr.of[String]
-      case other                                     =>
-        report.throwError(
-          s"""Cannot map column '${col.name}' (JDBC type $other / DB type '${col.dbTypeName}') to a Scala type.
-             |
-             |Escape hatches:
-             |  • Use an explicit CAST in your SQL: SELECT CAST(my_col AS VARCHAR) AS my_col FROM ...
-             |  • Override via SQL alias to a supported JDBC type.
-             |""".stripMargin
-        )
-
-    if col.nullable then TypeRepr.of[Option].appliedTo(base) else base
-    end if
-  end jdbcTypeToTypeRepr
-
   private def buildSqlTableExpr[F <: DbFlavour: Type](
       cols: Seq[ColumnMeta],
       table: String,
@@ -206,10 +120,8 @@ private object SqlTableMacro:
     }
 
     // Build V type as the corresponding Scala value types.
-    val valueTypesRepr: List[TypeRepr] = cols.map(col => jdbcTypeToTypeRepr(col)).toList
-    val vTypeRepr: TypeRepr = valueTypesRepr.foldRight(TypeRepr.of[EmptyTuple]) { (tpe, acc) =>
-      TypeRepr.of[*:].appliedTo(List(tpe, acc))
-    }
+    val valueTypesRepr: List[TypeRepr] = cols.map(col => SchemaMacros.jdbcTypeToTypeRepr(col)).toList
+    val vTypeRepr: TypeRepr = SchemaMacros.tupleTypeOf(valueTypesRepr)
 
     // Per-column row-function expressions.  Use Expr.summon[TypeMapper[t]] at the expansion
     // site to find the dialect's TypeMapper for each concrete column type `t`.
