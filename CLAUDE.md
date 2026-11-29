@@ -15,6 +15,12 @@ Scautable is a Scala 3 project using the mill build tool. It is a lightweight da
   - `./mill scautable.jvm.compile` -- Compile JVM target only
 - Run tests:
   - `./mill scautable.test._` -- Run all tests (JVM and JS). Takes 2-3 minutes cold, fast cached. NEVER CANCEL.
+- Database modules (JVM only):
+  - `./mill db.test` -- `scautable-db`: `DB.table`, `DB.query`, `DB.tableDacpac`, schema snapshots, `DacpacReader`. Uses H2 and committed fixtures; no Docker, no .NET.
+  - `./mill scalasql.test` -- `scautable-scalasql`: `DB.sqlTable`, `DB.sqlTableDacpac`, `DB.connection`. Also H2 only.
+  - `./mill db.itest` -- Integration tests against SQL Server 2022 in Docker (Testcontainers). Needs Docker and SqlPackage (`dotnet tool install -g microsoft.sqlpackage`, or set `SQLPACKAGE`). Not part of the main CI run; `.github/workflows/dacpac-itest.yml` runs it when `db/` or `scalasql/` sources change.
+  - `SCAUTABLE_UPDATE_GOLDEN=true ./mill db.itest` -- Regenerates `db/test/resources/dacpac-fixture/expected-live-schema.json` (what mssql-jdbc reports for each fixture table). Never edit that file by hand.
+  - `scripts/build-fixture-dacpac.sh` -- Rebuilds the committed `Fixture.dacpac` from its SQL project after changing `db/test/resources/dacpac-fixture/**/*.sql`; `--check` fails if it is stale. Needs the .NET SDK.
 - Format code:
   - `./mill mill mill.scalalib.scalafmt/` -- Format all code using scalafmt
 - Generate documentation:
@@ -38,6 +44,11 @@ scautable/
 │   ├── src-jvm/   -- JVM-specific tests
 │   └── resources/ -- Test data (CSV files, Excel files - 23 test files)
 ├── package.mill   -- Module build configuration
+db/                -- scautable-db: compile-time schemas from JDBC, snapshots or a SQL Server dacpac
+├── jvm/src/       -- DB macros, SchemaReader, SchemaSnapshot, DacpacReader, JdbcDecoder
+├── test/          -- H2 tests; resources/dacpac-fixture holds the SQL project, Fixture.dacpac and the golden snapshot
+└── itest/         -- SQL Server integration tests (Docker); unpublished
+scalasql/          -- scautable-scalasql: scalasql NamedTupleTable from the same schema sources
 examples/          -- Usage examples and demos
 site/              -- Documentation and site generation
 build.mill         -- Root build configuration
@@ -78,6 +89,8 @@ The project uses GitHub Actions for CI/CD:
 - Use `TypeInferrer.FromAllRows` for most accurate type detection
 - Use `TypeInferrer.StringType` for fastest parsing when types aren't needed
 - Excel support is JVM-only (uses Apache POI)
+- Dacpac expectations come from a live SQL Server, never from guesswork: when changing the dacpac type mapping, regenerate the golden snapshot with `db.itest` rather than editing expected values
+- `DB.connection` uses `ExactNamesConfig`: names are sent exactly as the schema reports them and quoted only when needed. Don't reintroduce scalasql's default camelCase-to-snake_case mapping
 - Browser visualization features are JS-only
 
 Answer all questions in the style of a friendly colleague that is an expert in dataframe libraries, Scala 3, and the requirements of a statistical library. Feel free to suggest popular APIs from successful libraries, e.g., Pandas, which expose clean APIs and clear functionality to consumers of this library.
