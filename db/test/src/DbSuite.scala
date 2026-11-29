@@ -384,6 +384,20 @@ class SchemaSnapshotSuite extends munit.FunSuite:
     assertEquals(result, None)
   }
 
+  test("round-trip: names containing JSON and regex metacharacters") {
+    val cols = Seq(
+      ColumnMeta("Odd]Bracket", 4, "int", false, 1),
+      ColumnMeta("Brace}{", 4, "int", false, 2),
+      ColumnMeta("Say \"hi\"", 12, "varchar", true, 3),
+      ColumnMeta("Back\\slash", 12, "varchar", true, 4),
+      ColumnMeta("Größe", 4, "int", false, 5)
+    )
+    val key = "query:SELECT [a] FROM t WHERE x = '}' AND y IN (1, 2) -- .*"
+    val json = SchemaSnapshot.renderJson(scala.collection.immutable.ListMap("other" -> cols.take(1), key -> cols, "after" -> cols.take(2)))
+    assertEquals(SchemaSnapshot.parseSnapshotJson(json, key), Some(cols))
+    assertEquals(SchemaSnapshot.parseSnapshotJson(json, "after"), Some(cols.take(2)))
+  }
+
 end SchemaSnapshotSuite
 
 /** Macro-based tests that compile DB.table / DB.query against the committed snapshot file.
