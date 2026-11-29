@@ -4,6 +4,8 @@ import java.sql.ResultSet
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.OffsetDateTime
 import java.util.UUID
 
 /** Typeclass for reading a single column from a [[java.sql.ResultSet]] by 1-based index.
@@ -92,6 +94,10 @@ object JdbcDecoder:
   given JdbcDecoder[LocalDate] = strict("LocalDate")(_.getObject(_, classOf[LocalDate]))
 
   given JdbcDecoder[LocalDateTime] = strict("LocalDateTime")(_.getObject(_, classOf[LocalDateTime]))
+
+  given JdbcDecoder[LocalTime] = strict("LocalTime")(_.getObject(_, classOf[LocalTime]))
+
+  given JdbcDecoder[OffsetDateTime] = strict("OffsetDateTime")(_.getObject(_, classOf[OffsetDateTime]))
 
   given JdbcDecoder[Instant] = strict("Instant")(_.getTimestamp(_))(_.toInstant)
 
