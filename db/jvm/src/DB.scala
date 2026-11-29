@@ -1,7 +1,5 @@
 package io.github.quafadas.scautable.db
 
-import java.sql.Connection
-
 import scala.quoted.*
 
 /** Entry point for compile-time database schema inference.
@@ -63,13 +61,7 @@ object DB:
       case Right(parts) => parts
       case Left(msg)    => report.throwError(msg)
 
-    val cols = readSchema(
-      s"table:$tableName",
-      () =>
-        withConnection { conn =>
-          SchemaReader.forTable(conn, catalog, schema, table)
-        }
-    )
+    val cols = SchemaMacros.readSchema(s"table:$tableName", conn => SchemaReader.forTable(conn, catalog, schema, table))
 
     buildIteratorExpr(cols, buildTableSql(catalog, schema, table, cols))
   end tableImpl
@@ -77,13 +69,7 @@ object DB:
   def queryImpl[F <: DbFlavour: Type](sqlExpr: Expr[String])(using q: Quotes): Expr[Any] =
     val sql = sqlExpr.valueOrAbort
 
-    val cols = readSchema(
-      s"query:$sql",
-      () =>
-        withConnection { conn =>
-          SchemaReader.forQuery(conn, sql)
-        }
-    )
+    val cols = SchemaMacros.readSchema(s"query:$sql", conn => SchemaReader.forQuery(conn, sql))
 
     buildIteratorExpr(cols, sql)
   end queryImpl
@@ -91,106 +77,6 @@ object DB:
   // ---------------------------------------------------------------------------
   // Private helpers (run inside the macro expansion, i.e. at compile time)
   // ---------------------------------------------------------------------------
-
-  /** Try to read schema from live DB; fall back to snapshot file (filesystem then classpath). */
-  private def readSchema(key: String, live: () => Seq[ColumnMeta])(using q: Quotes): Seq[ColumnMeta] =
-    import q.reflect.*
-
-    // 1. Try live connection
-    ConnectionResolver.resolveAtCompileTime() match
-      case Some(_) =>
-        try live()
-        catch
-          case ex: Exception =>
-            // Connection succeeded (env var set) but query failed — propagate as error
-            report.throwError(s"Schema read failed: ${ex.getMessage}")
-      case None =>
-        // 2. Try filesystem snapshot (env-var path or default)
-        val snapshotPath = ConnectionResolver.snapshotPath()
-        SchemaSnapshot.load(key, snapshotPath) match
-          case Some(cols) => cols
-          case None       =>
-            // 3. Try classpath snapshot (for test resources on the compile classpath)
-            loadFromClasspath(key, SchemaSnapshot.defaultSnapshotPath) match
-              case Some(cols) => cols
-              case None       =>
-                report.throwError(
-                  s"""Cannot infer DB schema for '$key': no live connection and no snapshot found.
-                     |
-                     |To fix, choose one of:
-                     |  A) Set system property or environment variable ${ConnectionResolver.urlEnvVar} to a JDBC URL
-                     |     (e.g. -D${ConnectionResolver.urlEnvVar}=... on the compiler's JVM).
-                     |     Optionally set ${ConnectionResolver.userEnvVar} and ${ConnectionResolver.passwordEnvVar}.
-                     |  B) Generate a snapshot file:
-                     |       SchemaSnapshot.write(conn, Map("$key" -> SchemaSnapshot.fromTable(conn, "...")))
-                     |     then commit '$snapshotPath' (or set ${ConnectionResolver.snapshotEnvVar}).
-                     |""".stripMargin
-                )
-        end match
-    end match
-  end readSchema
-
-  /** Load snapshot from the compiler classpath (works for test compile resources). */
-  private def loadFromClasspath(key: String, resourceName: String): Option[Seq[ColumnMeta]] =
-    try
-      val url = getClass.getClassLoader.getResource(resourceName)
-      if url == null then None
-      else
-        val content = scala.io.Source.fromURL(url).mkString
-        SchemaSnapshot.parseSnapshotJson(content, key)
-      end if
-    catch case _: Exception => None
-  end loadFromClasspath
-
-  /** Open a compile-time JDBC connection using env vars. */
-  private def withConnection[A](f: Connection => A): A =
-    val (url, user, pass) = ConnectionResolver.resolveAtCompileTime().get
-    // Use openConnectionWith rather than DriverManager directly: during macro
-    // expansion the compiler JVM uses a child classloader for project deps, which
-    // DriverManager cannot see. openConnectionWith consults the thread context
-    // classloader (set by Mill/sbt to the project classpath) instead.
-    val conn = ConnectionResolver.openConnectionWith(url, user, pass)
-    try f(conn)
-    finally conn.close()
-    end try
-  end withConnection
-
-  /** Map a [[ColumnMeta]] to a [[scala.quoted.TypeRepr]] inside the macro. */
-  private def jdbcTypeToTypeRepr(col: ColumnMeta)(using q: Quotes): q.reflect.TypeRepr =
-    import q.reflect.*
-    import java.sql.Types.*
-
-    val base: TypeRepr = col.jdbcType match
-      case TINYINT | SMALLINT | INTEGER                                                  => TypeRepr.of[Int]
-      case BIGINT                                                                        => TypeRepr.of[Long]
-      case REAL | FLOAT                                                                  => TypeRepr.of[Float]
-      case DOUBLE                                                                        => TypeRepr.of[Double]
-      case NUMERIC | DECIMAL                                                             => TypeRepr.of[BigDecimal]
-      case BOOLEAN | BIT                                                                 => TypeRepr.of[Boolean]
-      case CHAR | VARCHAR | LONGVARCHAR | NCHAR | NVARCHAR | LONGNVARCHAR | CLOB | NCLOB => TypeRepr.of[String]
-      case DATE                                                                          => TypeRepr.of[java.time.LocalDate]
-      case TIMESTAMP                                                                     => TypeRepr.of[java.time.LocalDateTime]
-      case TIMESTAMP_WITH_TIMEZONE                                                       => TypeRepr.of[java.time.Instant]
-      case BINARY | VARBINARY | LONGVARBINARY | BLOB                                     => TypeRepr.of[Array[Byte]]
-      // UUID: Java UUID via OTHER or when dbTypeName = "uuid"
-      case OTHER if col.dbTypeName == "uuid"  => TypeRepr.of[java.util.UUID]
-      case OTHER if col.dbTypeName == "json"  => TypeRepr.of[String]
-      case OTHER if col.dbTypeName == "jsonb" => TypeRepr.of[String]
-      case other                              =>
-        report.throwError(
-          s"""Cannot map column '${col.name}' (JDBC type $other / DB type '${col.dbTypeName}') to a Scala type.
-             |
-             |Escape hatches:
-             |  • Use DB.query with an explicit CAST in your SQL to convert to a supported type.
-             |    Example: SELECT CAST(my_col AS VARCHAR) AS my_col FROM ...
-             |  • Override the column type via a SQL alias to a supported JDBC type.
-             |  • Provide a custom given JdbcDecoder[YourType] for the unsupported column type.
-             |""".stripMargin
-        )
-
-    if col.nullable then TypeRepr.of[Option].appliedTo(base) else base
-    end if
-  end jdbcTypeToTypeRepr
 
   /** Split a table reference into `(catalog, schema, table)`.
     *
@@ -229,10 +115,7 @@ object DB:
     val tupleExpr = Expr.ofTupleFromSeq(headers.map(Expr(_)))
 
     // Build the V type (tuple of Scala value types)
-    val valueTypesRepr: List[TypeRepr] = cols.map(col => jdbcTypeToTypeRepr(col)).toList
-    val vTypeRepr: TypeRepr = valueTypesRepr.foldRight(TypeRepr.of[EmptyTuple]) { (tpe, acc) =>
-      TypeRepr.of[*:].appliedTo(List(tpe, acc))
-    }
+    val vTypeRepr: TypeRepr = SchemaMacros.tupleTypeOf(cols.map(SchemaMacros.jdbcTypeToTypeRepr))
 
     tupleExpr match
       case '{ $tup: hdrs } =>
