@@ -74,6 +74,17 @@ jobs:
           require_tests: false
           report_paths: 'out/**/test-report.xml'
 
+  # The dacpac fixture is committed so db / scalasql tests never need .NET. Rebuild it here and fail if it is stale.
+  dacpac_fixture_check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@main
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: Rebuild fixture dacpac and compare model.xml
+        run: scripts/build-fixture-dacpac.sh --check
+
   publish:
     if: github.repository == 'Quafadas/scautable' && contains(github.ref, 'refs/tags/')
     needs: test

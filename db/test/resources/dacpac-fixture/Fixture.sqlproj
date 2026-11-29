@@ -1,0 +1,12 @@
+<!--
+  Fixture SQL project for the dacpac schema reader tests. One table per concern.
+  Rebuild Fixture.dacpac with scripts/build-fixture-dacpac.sh after editing any .sql file;
+  CI fails if the committed dacpac's model.xml is stale.
+-->
+<Project Sdk="Microsoft.Build.Sql/2.4.0">
+  <PropertyGroup>
+    <Name>Fixture</Name>
+    <DSP>Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider</DSP>
+    <ModelCollation>1033, CI</ModelCollation>
+  </PropertyGroup>
+</Project>
