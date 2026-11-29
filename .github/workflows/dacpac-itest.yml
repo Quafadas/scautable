@@ -2,14 +2,12 @@ name: Dacpac integration
 
 # Checks the golden live-schema snapshot (db/test/resources/dacpac-fixture/expected-live-schema.json) against a real SQL Server.
 # db.test checks DacpacReader against that file on every PR without Docker; this job is what keeps the file honest.
-# It runs only when something that can change what the driver reports changes, nightly, and on demand.
+# Every input (driver version, server image tag, fixture) is pinned in the repo, so it runs only when one of them changes, or on demand.
 
 env:
   FORCE_COLOR: '1'
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '17 3 * * *'
   pull_request:
     paths:
       - 'db/itest/**'
