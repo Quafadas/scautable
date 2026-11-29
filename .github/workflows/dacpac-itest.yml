@@ -1,7 +1,8 @@
 name: Dacpac integration
 
-# Checks the golden live-schema snapshot (db/test/resources/dacpac-fixture/expected-live-schema.json) against a real SQL Server.
-# db.test checks DacpacReader against that file on every PR without Docker; this job is what keeps the file honest.
+# Checks the golden live-schema snapshot (db/test/resources/dacpac-fixture/expected-live-schema.json) against a real SQL Server,
+# and reads real rows through DB.tableDacpac / DB.sqlTableDacpac. db.test checks DacpacReader against the golden file on every PR
+# without Docker; this job keeps that file honest and is the only check that generated SQL and decoders work on SQL Server.
 # Every input (driver version, server image tag, fixture) is pinned in the repo, so it runs only when one of them changes, or on demand.
 
 env:
@@ -13,8 +14,8 @@ on:
       - 'db/itest/**'
       - 'db/package.mill' # mssql-jdbc and testcontainers versions
       - 'db/test/resources/dacpac-fixture/**'
-      - 'db/jvm/src/SchemaReader.scala'
-      - 'db/jvm/src/SchemaSnapshot.scala'
+      - 'db/jvm/src/**' # schema reading, type mapping, decoders, generated SQL
+      - 'scalasql/jvm/src/**' # scalasql tables and name rendering
       - '.github/workflows/dacpac-itest.yml'
 
 concurrency:
