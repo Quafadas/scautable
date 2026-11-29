@@ -1,0 +1,92 @@
+{
+  "dbo.AliasTypes": [
+      {"name":"Id","jdbcType":4,"dbTypeName":"int","nullable":false,"position":1},
+      {"name":"Cusip","jdbcType":12,"dbTypeName":"cusip","nullable":false,"position":2},
+      {"name":"InheritedCusip","jdbcType":12,"dbTypeName":"cusip","nullable":false,"position":3},
+      {"name":"NullableCusip","jdbcType":12,"dbTypeName":"cusip","nullable":true,"position":4},
+      {"name":"SysNameCol","jdbcType":-9,"dbTypeName":"sysname","nullable":false,"position":5}
+    ],
+  "dbo.BigIntIdentity": [
+      {"name":"Id","jdbcType":-5,"dbTypeName":"bigint identity","nullable":false,"position":1},
+      {"name":"Label","jdbcType":12,"dbTypeName":"varchar","nullable":true,"position":2}
+    ],
+  "dbo.BinaryTypes": [
+      {"name":"BinaryCol","jdbcType":-2,"dbTypeName":"binary","nullable":false,"position":1},
+      {"name":"VarBinaryCol","jdbcType":-3,"dbTypeName":"varbinary","nullable":false,"position":2},
+      {"name":"VarBinaryMaxCol","jdbcType":-3,"dbTypeName":"varbinary","nullable":false,"position":3},
+      {"name":"ImageCol","jdbcType":-4,"dbTypeName":"image","nullable":false,"position":4},
+      {"name":"UniqueIdentifierCol","jdbcType":1,"dbTypeName":"uniqueidentifier","nullable":false,"position":5},
+      {"name":"RowVersionCol","jdbcType":-2,"dbTypeName":"timestamp","nullable":false,"position":6}
+    ],
+  "dbo.ComputedColumn": [
+      {"name":"Qty","jdbcType":4,"dbTypeName":"int","nullable":false,"position":1},
+      {"name":"Price","jdbcType":3,"dbTypeName":"decimal","nullable":false,"position":2},
+      {"name":"Total","jdbcType":3,"dbTypeName":"decimal","nullable":true,"position":3}
+    ],
+  "dbo.DecimalIdentity": [
+      {"name":"Id","jdbcType":3,"dbTypeName":"decimal() identity","nullable":false,"position":1},
+      {"name":"Label","jdbcType":12,"dbTypeName":"varchar","nullable":true,"position":2}
+    ],
+  "dbo.IdentityTable": [
+      {"name":"Id","jdbcType":4,"dbTypeName":"int identity","nullable":false,"position":1},
+      {"name":"Name","jdbcType":-9,"dbTypeName":"nvarchar","nullable":false,"position":2}
+    ],
+  "dbo.Nullability": [
+      {"name":"NotNullCol","jdbcType":4,"dbTypeName":"int","nullable":false,"position":1},
+      {"name":"NullCol","jdbcType":4,"dbTypeName":"int","nullable":true,"position":2},
+      {"name":"DefaultCol","jdbcType":4,"dbTypeName":"int","nullable":true,"position":3},
+      {"name":"NullStringCol","jdbcType":-9,"dbTypeName":"nvarchar","nullable":true,"position":4},
+      {"name":"NullDateCol","jdbcType":91,"dbTypeName":"date","nullable":true,"position":5}
+    ],
+  "dbo.NumericTypes": [
+      {"name":"TinyIntCol","jdbcType":-6,"dbTypeName":"tinyint","nullable":false,"position":1},
+      {"name":"SmallIntCol","jdbcType":5,"dbTypeName":"smallint","nullable":false,"position":2},
+      {"name":"IntCol","jdbcType":4,"dbTypeName":"int","nullable":false,"position":3},
+      {"name":"BigIntCol","jdbcType":-5,"dbTypeName":"bigint","nullable":false,"position":4},
+      {"name":"BitCol","jdbcType":-7,"dbTypeName":"bit","nullable":false,"position":5},
+      {"name":"DecimalCol","jdbcType":3,"dbTypeName":"decimal","nullable":false,"position":6},
+      {"name":"NumericCol","jdbcType":2,"dbTypeName":"numeric","nullable":false,"position":7},
+      {"name":"MoneyCol","jdbcType":3,"dbTypeName":"money","nullable":false,"position":8},
+      {"name":"SmallMoneyCol","jdbcType":3,"dbTypeName":"smallmoney","nullable":false,"position":9},
+      {"name":"FloatCol","jdbcType":8,"dbTypeName":"float","nullable":false,"position":10},
+      {"name":"Float24Col","jdbcType":7,"dbTypeName":"real","nullable":false,"position":11},
+      {"name":"RealCol","jdbcType":7,"dbTypeName":"real","nullable":false,"position":12}
+    ],
+  "dbo.OtherTypes": [
+      {"name":"XmlCol","jdbcType":-16,"dbTypeName":"xml","nullable":false,"position":1},
+      {"name":"SqlVariantCol","jdbcType":-150,"dbTypeName":"sql_variant","nullable":false,"position":2},
+      {"name":"HierarchyIdCol","jdbcType":-3,"dbTypeName":"hierarchyid","nullable":false,"position":3},
+      {"name":"GeographyCol","jdbcType":-3,"dbTypeName":"geography","nullable":false,"position":4},
+      {"name":"GeometryCol","jdbcType":-3,"dbTypeName":"geometry","nullable":false,"position":5}
+    ],
+  "dbo.QuotedNames": [
+      {"name":"Order Id","jdbcType":4,"dbTypeName":"int","nullable":false,"position":1},
+      {"name":"Select","jdbcType":12,"dbTypeName":"varchar","nullable":false,"position":2},
+      {"name":"Odd]Bracket","jdbcType":4,"dbTypeName":"int","nullable":false,"position":3},
+      {"name":"Größe","jdbcType":4,"dbTypeName":"int","nullable":false,"position":4}
+    ],
+  "dbo.StringTypes": [
+      {"name":"CharCol","jdbcType":1,"dbTypeName":"char","nullable":false,"position":1},
+      {"name":"VarCharCol","jdbcType":12,"dbTypeName":"varchar","nullable":false,"position":2},
+      {"name":"VarCharMaxCol","jdbcType":12,"dbTypeName":"varchar","nullable":false,"position":3},
+      {"name":"NCharCol","jdbcType":-15,"dbTypeName":"nchar","nullable":false,"position":4},
+      {"name":"NVarCharCol","jdbcType":-9,"dbTypeName":"nvarchar","nullable":false,"position":5},
+      {"name":"NVarCharMaxCol","jdbcType":-9,"dbTypeName":"nvarchar","nullable":false,"position":6},
+      {"name":"TextCol","jdbcType":-1,"dbTypeName":"text","nullable":false,"position":7},
+      {"name":"NTextCol","jdbcType":-16,"dbTypeName":"ntext","nullable":false,"position":8}
+    ],
+  "dbo.TemporalTypes": [
+      {"name":"DateCol","jdbcType":91,"dbTypeName":"date","nullable":false,"position":1},
+      {"name":"TimeCol","jdbcType":92,"dbTypeName":"time","nullable":false,"position":2},
+      {"name":"DateTimeCol","jdbcType":93,"dbTypeName":"datetime","nullable":false,"position":3},
+      {"name":"DateTime2Col","jdbcType":93,"dbTypeName":"datetime2","nullable":false,"position":4},
+      {"name":"SmallDateTimeCol","jdbcType":93,"dbTypeName":"smalldatetime","nullable":false,"position":5},
+      {"name":"DateTimeOffsetCol","jdbcType":-155,"dbTypeName":"datetimeoffset","nullable":false,"position":6}
+    ],
+  "sales.Orders": [
+      {"name":"OrderId","jdbcType":4,"dbTypeName":"int","nullable":false,"position":1},
+      {"name":"Customer","jdbcType":-9,"dbTypeName":"nvarchar","nullable":false,"position":2},
+      {"name":"Amount","jdbcType":3,"dbTypeName":"decimal","nullable":true,"position":3},
+      {"name":"PlacedAt","jdbcType":93,"dbTypeName":"datetime2","nullable":false,"position":4}
+    ]
+}

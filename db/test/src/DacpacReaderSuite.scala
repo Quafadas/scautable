@@ -10,103 +10,29 @@ class DacpacReaderSuite extends munit.FunSuite:
   private val fixture: Path = Paths.get(getClass.getResource("/dacpac-fixture/Fixture.dacpac").toURI)
   private lazy val model = DacpacReader.read(fixture)
 
-  // Recorded from mssql-jdbc 12.8.1 DatabaseMetaData.getColumns against SQL Server 2022 with the fixture deployed.
-  // dbo.ComputedColumn is left out: the reader rejects computed columns by design.
-  private val expected: Seq[(QualifiedName, Seq[ColumnMeta])] = Seq(
-    QualifiedName("dbo", "AliasTypes") -> Seq(
-      ColumnMeta("Id", 4, "int", false, 1),
-      ColumnMeta("Cusip", 12, "cusip", false, 2),
-      ColumnMeta("InheritedCusip", 12, "cusip", false, 3),
-      ColumnMeta("NullableCusip", 12, "cusip", true, 4),
-      ColumnMeta("SysNameCol", -9, "sysname", false, 5)
-    ),
-    QualifiedName("dbo", "BigIntIdentity") -> Seq(
-      ColumnMeta("Id", -5, "bigint identity", false, 1),
-      ColumnMeta("Label", 12, "varchar", true, 2)
-    ),
-    QualifiedName("dbo", "BinaryTypes") -> Seq(
-      ColumnMeta("BinaryCol", -2, "binary", false, 1),
-      ColumnMeta("VarBinaryCol", -3, "varbinary", false, 2),
-      ColumnMeta("VarBinaryMaxCol", -3, "varbinary", false, 3),
-      ColumnMeta("ImageCol", -4, "image", false, 4),
-      ColumnMeta("UniqueIdentifierCol", 1, "uniqueidentifier", false, 5),
-      ColumnMeta("RowVersionCol", -2, "timestamp", false, 6)
-    ),
-    QualifiedName("dbo", "DecimalIdentity") -> Seq(
-      ColumnMeta("Id", 3, "decimal() identity", false, 1),
-      ColumnMeta("Label", 12, "varchar", true, 2)
-    ),
-    QualifiedName("dbo", "IdentityTable") -> Seq(
-      ColumnMeta("Id", 4, "int identity", false, 1),
-      ColumnMeta("Name", -9, "nvarchar", false, 2)
-    ),
-    QualifiedName("dbo", "Nullability") -> Seq(
-      ColumnMeta("NotNullCol", 4, "int", false, 1),
-      ColumnMeta("NullCol", 4, "int", true, 2),
-      ColumnMeta("DefaultCol", 4, "int", true, 3),
-      ColumnMeta("NullStringCol", -9, "nvarchar", true, 4),
-      ColumnMeta("NullDateCol", 91, "date", true, 5)
-    ),
-    QualifiedName("dbo", "NumericTypes") -> Seq(
-      ColumnMeta("TinyIntCol", -6, "tinyint", false, 1),
-      ColumnMeta("SmallIntCol", 5, "smallint", false, 2),
-      ColumnMeta("IntCol", 4, "int", false, 3),
-      ColumnMeta("BigIntCol", -5, "bigint", false, 4),
-      ColumnMeta("BitCol", -7, "bit", false, 5),
-      ColumnMeta("DecimalCol", 3, "decimal", false, 6),
-      ColumnMeta("NumericCol", 2, "numeric", false, 7),
-      ColumnMeta("MoneyCol", 3, "money", false, 8),
-      ColumnMeta("SmallMoneyCol", 3, "smallmoney", false, 9),
-      ColumnMeta("FloatCol", 8, "float", false, 10),
-      ColumnMeta("Float24Col", 7, "real", false, 11),
-      ColumnMeta("RealCol", 7, "real", false, 12)
-    ),
-    QualifiedName("dbo", "OtherTypes") -> Seq(
-      ColumnMeta("XmlCol", -16, "xml", false, 1),
-      ColumnMeta("SqlVariantCol", -150, "sql_variant", false, 2),
-      ColumnMeta("HierarchyIdCol", -3, "hierarchyid", false, 3),
-      ColumnMeta("GeographyCol", -3, "geography", false, 4),
-      ColumnMeta("GeometryCol", -3, "geometry", false, 5)
-    ),
-    QualifiedName("dbo", "QuotedNames") -> Seq(
-      ColumnMeta("Order Id", 4, "int", false, 1),
-      ColumnMeta("Select", 12, "varchar", false, 2),
-      ColumnMeta("Odd]Bracket", 4, "int", false, 3),
-      ColumnMeta("Größe", 4, "int", false, 4)
-    ),
-    QualifiedName("dbo", "StringTypes") -> Seq(
-      ColumnMeta("CharCol", 1, "char", false, 1),
-      ColumnMeta("VarCharCol", 12, "varchar", false, 2),
-      ColumnMeta("VarCharMaxCol", 12, "varchar", false, 3),
-      ColumnMeta("NCharCol", -15, "nchar", false, 4),
-      ColumnMeta("NVarCharCol", -9, "nvarchar", false, 5),
-      ColumnMeta("NVarCharMaxCol", -9, "nvarchar", false, 6),
-      ColumnMeta("TextCol", -1, "text", false, 7),
-      ColumnMeta("NTextCol", -16, "ntext", false, 8)
-    ),
-    QualifiedName("dbo", "TemporalTypes") -> Seq(
-      ColumnMeta("DateCol", 91, "date", false, 1),
-      ColumnMeta("TimeCol", 92, "time", false, 2),
-      ColumnMeta("DateTimeCol", 93, "datetime", false, 3),
-      ColumnMeta("DateTime2Col", 93, "datetime2", false, 4),
-      ColumnMeta("SmallDateTimeCol", 93, "smalldatetime", false, 5),
-      ColumnMeta("DateTimeOffsetCol", -155, "datetimeoffset", false, 6)
-    ),
-    QualifiedName("sales", "Orders") -> Seq(
-      ColumnMeta("OrderId", 4, "int", false, 1),
-      ColumnMeta("Customer", -9, "nvarchar", false, 2),
-      ColumnMeta("Amount", 3, "decimal", true, 3),
-      ColumnMeta("PlacedAt", 93, "datetime2", false, 4)
-    )
-  )
+  // What mssql-jdbc's DatabaseMetaData.getColumns reports for each fixture table, captured from a live SQL Server by db.itest
+  // (GoldenSnapshotSuite). Regenerate with SCAUTABLE_UPDATE_GOLDEN=true ./mill db.itest; never edit by hand.
+  private val goldenPath: String = Paths.get(getClass.getResource("/dacpac-fixture/expected-live-schema.json").toURI).toString
+  private val goldenKeys: Seq[String] =
+    """"([^"]+)"\s*:\s*\[""".r.findAllMatchIn(Files.readString(Paths.get(goldenPath))).map(_.group(1)).toSeq
 
-  test("reads every fixture table") {
-    assertEquals(model.tables.keys.toSeq.sortBy(_.toString), (expected.map(_._1) :+ QualifiedName("dbo", "ComputedColumn")).sortBy(_.toString))
+  // The reader rejects computed columns by design: a dacpac records only the expression, not its type.
+  private val rejected = Set(QualifiedName("dbo", "ComputedColumn"))
+
+  private def qualified(key: String): QualifiedName =
+    val Array(schema, table) = key.split('.')
+    QualifiedName(schema, table)
+  end qualified
+
+  test("reads every table the live server has") {
+    assert(goldenKeys.nonEmpty, s"no tables in $goldenPath")
+    assertEquals(model.tables.keys.toSeq.sortBy(_.toString), goldenKeys.map(qualified).sortBy(_.toString))
   }
 
-  for (name, cols) <- expected do
-    test(s"$name matches what the JDBC driver reports") {
-      assertEquals(model.tables(name), Right(cols))
+  for key <- goldenKeys if !rejected.contains(qualified(key)) do
+    test(s"$key matches what the JDBC driver reports") {
+      val live = SchemaSnapshot.load(key, goldenPath).getOrElse(fail(s"$key missing from $goldenPath"))
+      assertEquals(model.tables(qualified(key)), Right(live))
     }
   end for
 

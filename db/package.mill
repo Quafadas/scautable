@@ -24,4 +24,22 @@ object `package` extends Module:
     )
   end test
 
+  /** Integration tests against a real SQL Server. Not published and not part of the per-PR test run: they need Docker and SqlPackage.
+    *
+    * `./mill db.itest` checks the golden live-schema snapshot; `SCAUTABLE_UPDATE_GOLDEN=true ./mill db.itest` rewrites it.
+    */
+  object itest extends ScalaModule with TestModule.Munit with build.CommonTests:
+
+    override def scalaVersion = build.Config.scalaVersion
+    override def moduleDeps = Seq(build.db.jvm)
+    override def mvnDeps = super.mvnDeps() ++ Seq(
+      // Changing either version (or the server image tag in SqlServerFixture) can change the golden snapshot.
+      mvn"com.microsoft.sqlserver:mssql-jdbc:13.6.3.jre11",
+      mvn"org.testcontainers:testcontainers-mssqlserver:2.0.5"
+    )
+    override def forkEnv = super.forkEnv() ++ Map(
+      "SCAUTABLE_DACPAC_FIXTURE_DIR" -> (moduleDir / os.up / "test" / "resources" / "dacpac-fixture").toString
+    )
+  end itest
+
 end `package`
