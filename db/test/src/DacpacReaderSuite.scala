@@ -97,7 +97,7 @@ class DacpacReaderSuite extends munit.FunSuite:
       ColumnMeta("Customer", -9, "nvarchar", false, 2),
       ColumnMeta("Amount", 3, "decimal", true, 3),
       ColumnMeta("PlacedAt", 93, "datetime2", false, 4)
-    ),
+    )
   )
 
   test("reads every fixture table") {

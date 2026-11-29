@@ -69,32 +69,32 @@ object DacpacReader:
   private def builtIn(name: String, precision: Option[Int]): Option[(Int, String)] =
     import java.sql.Types.*
     name match
-      case "tinyint"                                => Some((TINYINT, name))
-      case "smallint"                               => Some((SMALLINT, name))
-      case "int"                                    => Some((INTEGER, name))
-      case "bigint"                                 => Some((BIGINT, name))
-      case "bit"                                    => Some((BIT, name))
-      case "decimal" | "money" | "smallmoney"       => Some((DECIMAL, name))
-      case "numeric"                                => Some((NUMERIC, name))
-      case "float" if precision.exists(_ <= 24)     => Some((REAL, "real")) // SQL Server stores float(1..24) as real
-      case "float"                                  => Some((DOUBLE, name))
-      case "real"                                   => Some((REAL, name))
-      case "char" | "uniqueidentifier"              => Some((CHAR, name))
-      case "varchar"                                => Some((VARCHAR, name))
-      case "nchar"                                  => Some((NCHAR, name))
-      case "nvarchar" | "sysname"                   => Some((NVARCHAR, name))
-      case "text"                                   => Some((LONGVARCHAR, name))
-      case "ntext" | "xml"                          => Some((LONGNVARCHAR, name))
-      case "date"                                   => Some((DATE, name))
-      case "time"                                   => Some((TIME, name))
-      case "datetime" | "datetime2" | "smalldatetime" => Some((TIMESTAMP, name))
-      case "datetimeoffset"                         => Some((DateTimeOffset, name))
-      case "binary"                                 => Some((BINARY, name))
-      case "rowversion" | "timestamp"               => Some((BINARY, "timestamp"))
+      case "tinyint"                                              => Some((TINYINT, name))
+      case "smallint"                                             => Some((SMALLINT, name))
+      case "int"                                                  => Some((INTEGER, name))
+      case "bigint"                                               => Some((BIGINT, name))
+      case "bit"                                                  => Some((BIT, name))
+      case "decimal" | "money" | "smallmoney"                     => Some((DECIMAL, name))
+      case "numeric"                                              => Some((NUMERIC, name))
+      case "float" if precision.exists(_ <= 24)                   => Some((REAL, "real")) // SQL Server stores float(1..24) as real
+      case "float"                                                => Some((DOUBLE, name))
+      case "real"                                                 => Some((REAL, name))
+      case "char" | "uniqueidentifier"                            => Some((CHAR, name))
+      case "varchar"                                              => Some((VARCHAR, name))
+      case "nchar"                                                => Some((NCHAR, name))
+      case "nvarchar" | "sysname"                                 => Some((NVARCHAR, name))
+      case "text"                                                 => Some((LONGVARCHAR, name))
+      case "ntext" | "xml"                                        => Some((LONGNVARCHAR, name))
+      case "date"                                                 => Some((DATE, name))
+      case "time"                                                 => Some((TIME, name))
+      case "datetime" | "datetime2" | "smalldatetime"             => Some((TIMESTAMP, name))
+      case "datetimeoffset"                                       => Some((DateTimeOffset, name))
+      case "binary"                                               => Some((BINARY, name))
+      case "rowversion" | "timestamp"                             => Some((BINARY, "timestamp"))
       case "varbinary" | "hierarchyid" | "geography" | "geometry" => Some((VARBINARY, name))
-      case "image"                                  => Some((LONGVARBINARY, name))
-      case "sql_variant"                            => Some((SqlVariant, name))
-      case _                                        => None
+      case "image"                                                => Some((LONGVARBINARY, name))
+      case "sql_variant"                                          => Some((SqlVariant, name))
+      case _                                                      => None
     end match
   end builtIn
 
@@ -119,6 +119,7 @@ object DacpacReader:
     val results = t.related("Columns").filter(_.tag == "Element").zipWithIndex.map((c, i) => column(table, c, i + 1, aliases))
     val errors = results.collect { case Left(e) => e }
     if errors.nonEmpty then Left(errors.mkString("\n")) else Right(results.collect { case Right(c) => c })
+    end if
   end tableColumns
 
   private def column(table: QualifiedName, c: Node, position: Int, aliases: Map[String, Node]): Either[String, ColumnMeta] =
@@ -145,6 +146,7 @@ object DacpacReader:
               builtIn(parseName(baseRef).lastOption.getOrElse("").toLowerCase, basePrecision)
                 .map((t, _) => (t, simple))
             }
+          end if
         }
 
         resolved match
@@ -234,6 +236,7 @@ object DacpacReader:
             else if depth == 3 then
               if r.getLocalName == "Element" && keptTypes.contains(r.getAttributeValue(null, "Type")) then kept += readNode(r)
               else skip(r)
+              end if
               depth -= 1
             end if
           case XMLStreamConstants.END_ELEMENT => depth -= 1
