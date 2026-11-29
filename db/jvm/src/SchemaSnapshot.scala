@@ -19,6 +19,7 @@ object SchemaSnapshot:
 
   import scala.util.Try
   import java.nio.file.{Files, Paths}
+  import java.util.regex.Pattern
 
   /** Default snapshot file name / path (relative to working directory unless overridden by env). */
   val defaultSnapshotPath: String = "scautable-db-schema.json"
@@ -71,47 +72,67 @@ object SchemaSnapshot:
   /** Escape special characters for use inside a JSON string value. */
   private def escapeJsonString(s: String): String = s.replace("\\", "\\\\").replace("\"", "\\\"")
 
+  /** Inverse of [[escapeJsonString]]. */
+  private def unescapeJsonString(s: String): String = s.replaceAll("""\\(.)""", "$1")
+
   def parseSnapshotJson(content: String, key: String): Option[Seq[ColumnMeta]] =
     // Very simple hand-rolled parser: look for the key and extract the column array.
     // This avoids any JSON library dependency in the core db module.
-    // The key is JSON-escaped using the same escapeJsonString helper.
-    val keyPat = s""""${escapeJsonString(key)}\"\\s*:\\s*\\[""".r
+    // The key is JSON-escaped using the same escapeJsonString helper, then quoted so it matches literally.
+    val keyPat = (Pattern.quote(jsonStr(key)) + """\s*:\s*\[""").r
     keyPat.findFirstMatchIn(content).map { m =>
-      // Start scanning from the '[' (at m.end - 1) to properly track bracket depth,
-      // but extract content starting at m.end (first character after '[').
-      var depth = 0
-      var i = m.end - 1 // index of the opening '[' in content
-      val start = m.end // first character inside the array (after '[')
-      var end = start
-      var found = false
-      while i < content.length && !found do
-        content(i) match
-          case '[' => depth += 1
-          case ']' =>
-            depth -= 1
-            if depth == 0 then
-              end = i
-              found = true
-            end if
-          case _ => ()
-        end match
-        i += 1
-      end while
-      val arrayContent = content.substring(start, end)
-      parseColumnMetas(arrayContent)
+      val open = m.end - 1 // index of the opening '['
+      val close = closingIndex(content, open)
+      parseColumnMetas(content.substring(open + 1, if close < 0 then content.length else close))
     }
   end parseSnapshotJson
 
+  /** Index of the bracket or brace closing the one at `open`, or -1. Brackets inside JSON strings (e.g. a column named `Odd]Bracket`) are skipped. */
+  private def closingIndex(s: String, open: Int): Int =
+    var depth = 0
+    var inString = false
+    var i = open
+    var found = -1
+    while i < s.length && found < 0 do
+      val c = s(i)
+      if inString then
+        if c == '\\' then i += 1 // skip the escaped character
+        else if c == '"' then inString = false
+        end if
+      else
+        c match
+          case '"'       => inString = true
+          case '[' | '{' => depth += 1
+          case ']' | '}' =>
+            depth -= 1
+            if depth == 0 then found = i
+            end if
+          case _ => ()
+      end if
+      i += 1
+    end while
+    found
+  end closingIndex
+
   private def parseColumnMetas(arrayContent: String): Seq[ColumnMeta] =
-    // Split on },{  to get individual objects
-    val objPattern = """\{[^}]+\}""".r
-    objPattern.findAllIn(arrayContent).flatMap(parseColumnMeta).toSeq
+    // Only whitespace and commas sit between the objects, so each '{' found here starts one.
+    val objects = Seq.newBuilder[String]
+    var i = 0
+    while i < arrayContent.length do
+      if arrayContent(i) == '{' then
+        val close = closingIndex(arrayContent, i)
+        val end = if close < 0 then arrayContent.length - 1 else close
+        objects += arrayContent.substring(i, end + 1)
+        i = end + 1
+      else i += 1
+    end while
+    objects.result().flatMap(parseColumnMeta)
   end parseColumnMetas
 
   private def parseColumnMeta(obj: String): Option[ColumnMeta] =
     def extract(field: String): Option[String] =
-      val pat = s""""$field"\\s*:\\s*"([^"]*)"""".r
-      pat.findFirstMatchIn(obj).map(_.group(1))
+      val pat = s""""$field"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"""".r
+      pat.findFirstMatchIn(obj).map(m => unescapeJsonString(m.group(1)))
     end extract
     def extractNum(field: String): Option[Int] =
       val pat = s""""$field"\\s*:\\s*(-?\\d+)""".r

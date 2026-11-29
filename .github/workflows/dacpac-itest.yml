@@ -1,0 +1,57 @@
+name: Dacpac integration
+
+# Checks the golden live-schema snapshot (db/test/resources/dacpac-fixture/expected-live-schema.json) against a real SQL Server.
+# db.test checks DacpacReader against that file on every PR without Docker; this job is what keeps the file honest.
+# Every input (driver version, server image tag, fixture) is pinned in the repo, so it runs only when one of them changes, or on demand.
+
+env:
+  FORCE_COLOR: '1'
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'db/itest/**'
+      - 'db/package.mill' # mssql-jdbc and testcontainers versions
+      - 'db/test/resources/dacpac-fixture/**'
+      - 'db/jvm/src/SchemaReader.scala'
+      - 'db/jvm/src/SchemaSnapshot.scala'
+      - '.github/workflows/dacpac-itest.yml'
+
+concurrency:
+  group: dacpac-itest-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  golden_snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          java-version: 21
+          distribution: 'temurin'
+      - uses: actions/checkout@main
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: coursier/cache-action@v6.4
+        with:
+          extraFiles: '["build.mill", "**/package.mill"]'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install SqlPackage
+        run: |
+          dotnet tool install -g microsoft.sqlpackage
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Check golden snapshot against SQL Server
+        run: ./mill db.itest
+      - name: Publish Test Report
+        uses: mikepenz/action-junit-report@v5
+        if: always()
+        with:
+          fail_on_failure: false
+          include_passed: false
+          detailed_summary: true
+          annotate_only: true
+          require_tests: false
+          report_paths: 'out/**/test-report.xml'
