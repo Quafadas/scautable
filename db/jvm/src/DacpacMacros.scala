@@ -36,8 +36,8 @@ private[scautable] object DacpacMacros:
     )
 
     val (schema, table) = DB.parseTableName(tableName) match
-      case Right((None, schema, table))     => (schema, table)
-      case Right((Some(_), schema, t)) =>
+      case Right((None, schema, table)) => (schema, table)
+      case Right((Some(_), schema, t))  =>
         report.errorAndAbort(s"A dacpac describes one database, so '$tableName' cannot name another. Use '${schema.fold(t)(s => s"$s.$t")}'.", tableNameExpr)
       case Left(msg) => report.errorAndAbort(msg, tableNameExpr)
 
@@ -60,12 +60,14 @@ private[scautable] object DacpacMacros:
     parsed.model.lookup(schema, table) match
       case Right(found) => found
       case Left(msg)    => report.errorAndAbort(s"$msg\n  (dacpac: $path)", tableNameExpr)
+    end match
   end columns
 
   /** Absolute paths are used as given; relative ones resolve against the project root, as for CSV and Parquet. */
   private def resolve(path: String)(using Quotes): Path =
     val p = Paths.get(path)
     if p.isAbsolute then p.normalize else SourceAnchor.projectRoot(path).absolutePath
+    end if
   end resolve
 
 end DacpacMacros
