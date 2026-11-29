@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -38,6 +38,9 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
       - uses: coursier/cache-action@v6.4
+        with:
+          # Mill 1.x build files are not in the action's default key; without them a stale cache is never re-saved.
+          extraFiles: '["build.mill", "**/package.mill"]'
       - name: Compile ${{ matrix.platform }}
         run: ./mill scautable.${{ matrix.platform }}.compile
             
@@ -83,6 +86,9 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+      - uses: coursier/cache-action@v6.4
+        with:
+          extraFiles: '["build.mill", "**/package.mill"]'
       - uses: actions/setup-java@main
         with:
           distribution: 'temurin'
@@ -109,6 +115,9 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+      - uses: coursier/cache-action@v6.4
+        with:
+          extraFiles: '["build.mill", "**/package.mill"]'
       - run: ./mill site.siteGen
 
   # Check that we can _generate_ the docs, but don't run upload / pages actions to actually deploy them for pull requests.
@@ -125,6 +134,9 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+      - uses: coursier/cache-action@v6.4
+        with:
+          extraFiles: '["build.mill", "**/package.mill"]'
       - run: ./mill examples.compile
       - run: ./mill benchmark.compile
 
@@ -141,6 +153,9 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+      - uses: coursier/cache-action@v6.4
+        with:
+          extraFiles: '["build.mill", "**/package.mill"]'
       - run: ./mill site.siteGen
       - name: Setup Pages
         uses: actions/configure-pages@main
@@ -153,6 +168,9 @@ jobs:
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: site
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write
