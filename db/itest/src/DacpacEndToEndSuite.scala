@@ -42,6 +42,7 @@ class DacpacEndToEndSuite extends munit.FunSuite:
     try inserts.foreach(stmt.execute)
     finally stmt.close()
     end try
+  end seeded
 
   override def beforeEach(context: BeforeEach): Unit = seeded
 
@@ -60,7 +61,10 @@ class DacpacEndToEndSuite extends munit.FunSuite:
 
   test("tableDacpac: identity tables") {
     assertEquals(DB.tableDacpac[MsSqlServer]("db/test/resources/dacpac-fixture/Fixture.dacpac", "BigIntIdentity").toSeq.map(r => (r.Id, r.Label)), Seq((1L, Some("big"))))
-    assertEquals(DB.tableDacpac[MsSqlServer]("db/test/resources/dacpac-fixture/Fixture.dacpac", "DecimalIdentity").toSeq.map(r => (r.Id, r.Label)), Seq((BigDecimal(1), None)))
+    assertEquals(
+      DB.tableDacpac[MsSqlServer]("db/test/resources/dacpac-fixture/Fixture.dacpac", "DecimalIdentity").toSeq.map(r => (r.Id, r.Label)),
+      Seq((BigDecimal(1), None))
+    )
     assertEquals(DB.tableDacpac[MsSqlServer]("db/test/resources/dacpac-fixture/Fixture.dacpac", "IdentityTable").toSeq.map(r => (r.Id, r.Name)), Seq((1, "first")))
   }
 
