@@ -284,6 +284,28 @@ class DbSqlTableSuite extends H2FixtureScalasql:
     assertNotEquals(liveDb, null)
   }
 
+  test("DB.sqlTable maps binary columns to geny.Bytes, TIME and datetimeoffset to java.time") {
+    val extras: NamedTupleTable[("id", "at_time", "payload", "maybe_payload"), (Int, java.time.LocalTime, geny.Bytes, Option[geny.Bytes])] =
+      DB.sqlTable[DbH2]("extras")
+    val offsets: NamedTupleTable[("at", "maybe_at", "at_time"), (java.time.OffsetDateTime, Option[java.time.OffsetDateTime], Option[java.time.LocalTime])] =
+      DB.sqlTable[DbH2]("dbo.offsets")
+    assertNotEquals(offsets, null)
+
+    withConn { conn =>
+      conn.createStatement().execute("DROP TABLE IF EXISTS extras")
+      conn.createStatement().execute("CREATE TABLE extras (id INTEGER NOT NULL, at_time TIME NOT NULL, payload VARBINARY(16) NOT NULL, maybe_payload VARBINARY(16))")
+      conn.createStatement().execute("INSERT INTO extras VALUES (1, TIME '12:34:56', X'CAFE', NULL)")
+    }
+    try
+      val rows = db.run(extras.select)
+      assertEquals(rows.length, 1)
+      assertEquals(rows.head.at_time, java.time.LocalTime.of(12, 34, 56))
+      assertEquals(rows.head.payload.array.toSeq, Seq(0xca.toByte, 0xfe.toByte))
+      assertEquals(rows.head.maybe_payload, None)
+    finally withConn(_.createStatement().execute("DROP TABLE IF EXISTS extras"))
+    end try
+  }
+
   test("DB.sqlTable runtime execution (requires SCAUTABLE_DB_URL)") {
     assume(sys.env.contains("SCAUTABLE_DB_URL"), "SCAUTABLE_DB_URL not set — skipping")
     val countries = DB.sqlTable[DbH2]("country")

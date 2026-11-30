@@ -12,5 +12,16 @@
       {"name":"population","jdbcType":-5,"dbTypeName":"bigint","nullable":true,"position":3},
       {"name":"area_km2","jdbcType":8,"dbTypeName":"double","nullable":false,"position":4},
       {"name":"is_island","jdbcType":16,"dbTypeName":"boolean","nullable":false,"position":5}
+  ],
+  "table:extras": [
+      {"name":"id","jdbcType":4,"dbTypeName":"integer","nullable":false,"position":1},
+      {"name":"at_time","jdbcType":92,"dbTypeName":"time","nullable":false,"position":2},
+      {"name":"payload","jdbcType":-3,"dbTypeName":"varbinary","nullable":false,"position":3},
+      {"name":"maybe_payload","jdbcType":-3,"dbTypeName":"varbinary","nullable":true,"position":4}
+  ],
+  "table:dbo.offsets": [
+      {"name":"at","jdbcType":-155,"dbTypeName":"datetimeoffset","nullable":false,"position":1},
+      {"name":"maybe_at","jdbcType":-155,"dbTypeName":"datetimeoffset","nullable":true,"position":2},
+      {"name":"at_time","jdbcType":92,"dbTypeName":"time","nullable":true,"position":3}
   ]
 }

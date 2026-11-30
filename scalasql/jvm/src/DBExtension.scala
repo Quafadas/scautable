@@ -102,6 +102,15 @@ private object SqlTableMacro:
     }
   end connectionOnlyImpl
 
+  /** scalasql reads binary columns as `geny.Bytes` and has no `TypeMapper[Array[Byte]]`, so binary columns change type here. */
+  private def forScalasql(using q: Quotes)(tpe: q.reflect.TypeRepr): q.reflect.TypeRepr =
+    import q.reflect.*
+    if tpe =:= TypeRepr.of[Array[Byte]] then TypeRepr.of[geny.Bytes]
+    else if tpe =:= TypeRepr.of[Option[Array[Byte]]] then TypeRepr.of[Option[geny.Bytes]]
+    else tpe
+    end if
+  end forScalasql
+
   private def buildSqlTableExpr[F <: DbFlavour: Type](
       cols: Seq[ColumnMeta],
       table: String,
@@ -120,7 +129,7 @@ private object SqlTableMacro:
     }
 
     // Build V type as the corresponding Scala value types.
-    val valueTypesRepr: List[TypeRepr] = cols.map(col => SchemaMacros.jdbcTypeToTypeRepr(col)).toList
+    val valueTypesRepr: List[TypeRepr] = cols.map(col => forScalasql(SchemaMacros.jdbcTypeToTypeRepr(col))).toList
     val vTypeRepr: TypeRepr = SchemaMacros.tupleTypeOf(valueTypesRepr)
 
     // Per-column row-function expressions.  Use Expr.summon[TypeMapper[t]] at the expansion

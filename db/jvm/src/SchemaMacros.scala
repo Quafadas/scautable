@@ -86,6 +86,9 @@ private[scautable] object SchemaMacros:
        |""".stripMargin
   end notFoundMessage
 
+  /** `microsoft.sql.Types.DATETIMEOFFSET`: SQL Server's `datetimeoffset` keeps its offset, so it maps to `OffsetDateTime` rather than `Instant`. */
+  private val MsSqlDateTimeOffset = -155
+
   /** Map a [[ColumnMeta]] to the Scala type of its column (wrapped in `Option` when nullable). */
   def jdbcTypeToTypeRepr(col: ColumnMeta)(using q: Quotes): q.reflect.TypeRepr =
     import q.reflect.*
@@ -100,8 +103,10 @@ private[scautable] object SchemaMacros:
       case BOOLEAN | BIT                                                                 => TypeRepr.of[Boolean]
       case CHAR | VARCHAR | LONGVARCHAR | NCHAR | NVARCHAR | LONGNVARCHAR | CLOB | NCLOB => TypeRepr.of[String]
       case DATE                                                                          => TypeRepr.of[java.time.LocalDate]
+      case TIME                                                                          => TypeRepr.of[java.time.LocalTime]
       case TIMESTAMP                                                                     => TypeRepr.of[java.time.LocalDateTime]
       case TIMESTAMP_WITH_TIMEZONE                                                       => TypeRepr.of[java.time.Instant]
+      case MsSqlDateTimeOffset                                                           => TypeRepr.of[java.time.OffsetDateTime]
       case BINARY | VARBINARY | LONGVARBINARY | BLOB                                     => TypeRepr.of[Array[Byte]]
       // UUID: Java UUID via OTHER or when dbTypeName = "uuid"
       case OTHER if col.dbTypeName == "uuid"  => TypeRepr.of[java.util.UUID]

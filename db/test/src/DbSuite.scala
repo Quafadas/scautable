@@ -187,6 +187,27 @@ class JdbcDecoderSuite extends H2Fixture:
     }
   }
 
+  test("decode LocalTime") {
+    withConn { conn =>
+      val rs = conn.createStatement().executeQuery("SELECT TIME '12:34:56', CAST(NULL AS TIME)")
+      rs.next()
+      assertEquals(summon[JdbcDecoder[java.time.LocalTime]].decode(rs, 1), java.time.LocalTime.of(12, 34, 56))
+      assertEquals(summon[JdbcDecoder[Option[java.time.LocalTime]]].decode(rs, 2), None)
+    }
+  }
+
+  test("decode OffsetDateTime keeps the offset") {
+    withConn { conn =>
+      val rs = conn.createStatement().executeQuery("SELECT TIMESTAMP WITH TIME ZONE '2024-01-02 03:04:05+02:00', CAST(NULL AS TIMESTAMP WITH TIME ZONE)")
+      rs.next()
+      assertEquals(
+        summon[JdbcDecoder[java.time.OffsetDateTime]].decode(rs, 1),
+        java.time.OffsetDateTime.of(2024, 1, 2, 3, 4, 5, 0, java.time.ZoneOffset.ofHours(2))
+      )
+      assertEquals(summon[JdbcDecoder[Option[java.time.OffsetDateTime]]].decode(rs, 2), None)
+    }
+  }
+
   test("decode Option[Long] - Some") {
     withConn { conn =>
       val rs = conn.createStatement().executeQuery("SELECT population FROM COUNTRY WHERE iso3='GBR'")
@@ -433,6 +454,15 @@ class DbMacroSnapshotSuite extends munit.FunSuite:
       (String, String, Option[Long], Double, Boolean)
     ] = other
     assertNotEquals(typed, null)
+  }
+
+  test("DB.table maps TIME, binary and SQL Server datetimeoffset columns") {
+    val extras: DbIterator[("id", "at_time", "payload", "maybe_payload"), (Int, java.time.LocalTime, Array[Byte], Option[Array[Byte]])] =
+      DB.table[H2]("extras")
+    val offsets: DbIterator[("at", "maybe_at", "at_time"), (java.time.OffsetDateTime, Option[java.time.OffsetDateTime], Option[java.time.LocalTime])] =
+      DB.table[MsSqlServer]("dbo.offsets")
+    assertNotEquals(extras, null)
+    assertNotEquals(offsets, null)
   }
 
   test("DB.table runtime execution reads rows from live database (requires SCAUTABLE_DB_URL)") {
