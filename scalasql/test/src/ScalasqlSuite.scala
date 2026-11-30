@@ -354,3 +354,88 @@ class FlavourDialectSuite extends munit.FunSuite:
     assertEquals(summon[FlavourDialect[DbMsSqlServer]].dialect, scalasql.MsSqlDialect)
   }
 end FlavourDialectSuite
+
+// ---------------------------------------------------------------------------
+// DB.sqlTableDacpac: schema from the committed fixture dacpac, no connection.
+// ---------------------------------------------------------------------------
+
+class DbSqlTableDacpacSuite extends H2FixtureScalasql:
+  import io.github.quafadas.scautable.db.DB
+  import io.github.quafadas.scautable.db.MsSqlServer as DbMsSqlServer
+
+  test("DB.sqlTableDacpac infers names and scalasql column types") {
+    val binary: NamedTupleTable[
+      ("BinaryCol", "VarBinaryCol", "VarBinaryMaxCol", "ImageCol", "UniqueIdentifierCol", "RowVersionCol"),
+      (geny.Bytes, geny.Bytes, geny.Bytes, geny.Bytes, String, geny.Bytes)
+    ] = DB.sqlTableDacpac[DbMsSqlServer]("db/test/resources/dacpac-fixture/Fixture.dacpac", "BinaryTypes")
+    val temporal: NamedTupleTable[
+      ("DateCol", "TimeCol", "DateTimeCol", "DateTime2Col", "SmallDateTimeCol", "DateTimeOffsetCol"),
+      (java.time.LocalDate, java.time.LocalTime, java.time.LocalDateTime, java.time.LocalDateTime, java.time.LocalDateTime, java.time.OffsetDateTime)
+    ] = DB.sqlTableDacpac[DbMsSqlServer](
+      "db/test/resources/dacpac-fixture/Fixture.dacpac",
+      "TemporalTypes",
+      "bc88b6134fc0610c5ca2f332cb881c545c75120a5528c27e52be799b1a73e5d5"
+    )
+    assert(binary != null && temporal != null)
+  }
+
+  test("DB.sqlTableDacpac qualifies the table with its schema as the dacpac spells it") {
+    val orders = DB.sqlTableDacpac[DbMsSqlServer]("db/test/resources/dacpac-fixture/Fixture.dacpac", "SALES.orders")
+    assertEquals(orders.ntSchema, "sales")
+    assertEquals(orders.ntName, "Orders")
+    val identity = DB.sqlTableDacpac[DbMsSqlServer]("db/test/resources/dacpac-fixture/Fixture.dacpac", "IdentityTable")
+    assertEquals(identity.ntSchema, "dbo")
+  }
+
+  test("DB.sqlTableDacpac reports dacpac errors at compile time") {
+    val errors = scala.compiletime.testing.typeCheckErrors(
+      """DB.sqlTableDacpac[DbMsSqlServer]("db/test/resources/dacpac-fixture/Fixture.dacpac", "IdentityTable", "0000")"""
+    )
+    assert(errors.exists(_.message.contains("has changed since this code was generated")), errors.map(_.message).mkString("\n"))
+  }
+
+end DbSqlTableDacpacSuite
+
+class ExactNamesConfigSuite extends munit.FunSuite:
+  import io.github.quafadas.scautable.db.{DB, MsSqlServer as DbMsSqlServer}
+  import scalasql.MsSqlDialect.*
+
+  private val msSql = new ExactNamesConfig(summon[FlavourDialect[DbMsSqlServer]].quoteIdentifier)
+
+  test("plain names pass through unchanged, including camelCase") {
+    assertEquals(msSql.columnNameMapper("AliasTypes"), "AliasTypes")
+    assertEquals(msSql.tableNameMapper("AliasTypes"), "AliasTypes")
+    assertEquals(msSql.columnNameMapper("area_km2"), "area_km2")
+    assertEquals(msSql.renderColumnLabel(Seq("iso3")), "iso3")
+  }
+
+  test("names that are not plain identifiers, or are reserved, are quoted in the dialect's style") {
+    assertEquals(msSql.columnNameMapper("Order Id"), "[Order Id]")
+    assertEquals(msSql.columnNameMapper("Select"), "[Select]")
+    assertEquals(msSql.columnNameMapper("Odd]Bracket"), "[Odd]]Bracket]")
+    assertEquals(msSql.columnNameMapper("Größe"), "[Größe]")
+    val h2 = new ExactNamesConfig(summon[FlavourDialect[io.github.quafadas.scautable.db.H2]].quoteIdentifier)
+    assertEquals(h2.columnNameMapper("Say \"hi\""), "\"Say \"\"hi\"\"\"")
+  }
+
+  test("select labels are quoted as a whole after scalasql's own prefixing") {
+    assertEquals(msSql.renderColumnLabel(Seq("Order Id")), "[Order Id]")
+    assertEquals(msSql.renderColumnLabel(Seq("1st")), "res_1st")
+    assertEquals(msSql.renderColumnLabel(Nil), "res")
+  }
+
+  test("rendered SQL for a table whose columns need quoting") {
+    val t = DB.sqlTableDacpac[DbMsSqlServer]("db/test/resources/dacpac-fixture/Fixture.dacpac", "QuotedNames")
+    val conn = java.sql.DriverManager.getConnection("jdbc:h2:mem:render")
+    val client = scalasql.DbClient.Connection(conn, msSql)(using scalasql.MsSqlDialect)
+    try
+      assertNoDiff(
+        client.renderSql(t.select.filter(_.Select === "a")),
+        "SELECT QuotedNames0.[Order Id] AS [Order Id], QuotedNames0.[Select] AS [Select], QuotedNames0.[Odd]]Bracket] AS [Odd]]Bracket], " +
+          "QuotedNames0.[Größe] AS [Größe] FROM dbo.[QuotedNames] QuotedNames0 WHERE (QuotedNames0.[Select] = ?)"
+      )
+    finally conn.close()
+    end try
+  }
+
+end ExactNamesConfigSuite

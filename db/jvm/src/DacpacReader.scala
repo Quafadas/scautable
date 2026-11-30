@@ -22,16 +22,20 @@ final case class DacpacModel(tables: ListMap[QualifiedName, Either[String, Seq[C
 
   /** Look up a table; `schema` defaults to `dbo`. Matching follows the model's collation (case-insensitive unless the dacpac says otherwise). */
   def table(schema: Option[String], table: String): Either[String, Seq[ColumnMeta]] =
+    lookup(schema, table).map(_._2)
+
+  /** As [[table]], also returning the table's name as the dacpac spells it, for generating SQL. */
+  def lookup(schema: Option[String], table: String): Either[String, (QualifiedName, Seq[ColumnMeta])] =
     val wanted = QualifiedName(schema.getOrElse(DacpacReader.defaultSchema), table)
     def same(a: String, b: String) = if caseSensitive then a == b else a.equalsIgnoreCase(b)
     tables
-      .collectFirst { case (name, cols) if same(name.schema, wanted.schema) && same(name.table, wanted.table) => cols }
+      .collectFirst { case (name, cols) if same(name.schema, wanted.schema) && same(name.table, wanted.table) => cols.map(name -> _) }
       .getOrElse {
         val candidates = SchemaReader.nearMisses(tables.keys.map(_.toString).toSeq, wanted.toString)
         val hint = if candidates.nonEmpty then s"\n  Did you mean one of: ${candidates.mkString(", ")}?" else ""
         Left(s"Table '$wanted' not found in dacpac.$hint")
       }
-  end table
+  end lookup
 end DacpacModel
 
 /** Reads table schemas from a SQL Server dacpac (the build output of a SQL project) without a database.

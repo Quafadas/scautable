@@ -26,12 +26,12 @@ object `package` extends Module:
 
   /** Integration tests against a real SQL Server. Not published and not part of the per-PR test run: they need Docker and SqlPackage.
     *
-    * `./mill db.itest` checks the golden live-schema snapshot; `SCAUTABLE_UPDATE_GOLDEN=true ./mill db.itest` rewrites it.
+    * `./mill db.itest` checks the golden live-schema snapshot and reads real rows through the dacpac macros; `SCAUTABLE_UPDATE_GOLDEN=true ./mill db.itest` rewrites the snapshot.
     */
   object itest extends ScalaModule with TestModule.Munit with build.CommonTests:
 
     override def scalaVersion = build.Config.scalaVersion
-    override def moduleDeps = Seq(build.db.jvm)
+    override def moduleDeps = Seq(build.db.jvm, build.scalasql.jvm)
     override def mvnDeps = super.mvnDeps() ++ Seq(
       // Changing either version (or the server image tag in SqlServerFixture) can change the golden snapshot.
       mvn"com.microsoft.sqlserver:mssql-jdbc:13.6.3.jre11",
