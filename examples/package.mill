@@ -6,11 +6,41 @@ import build.Config
 
 object `package` extends ScalaModule with build.ShareCompileResources:
   def scalaVersion = Config.scalaVersion
-  override def moduleDeps = Seq(build.scautable.jvm)
+  override def moduleDeps = Seq(build.scautable.jvm, build.db.jvm, build.scalasql.jvm)
 
   override def mvnDeps = super.mvnDeps() ++ Seq(
     mvn"io.github.quafadas::dedav4s::0.10.5"
   )
+
+  // ---------------------------------------------------------------------------
+  // Dacpac example (src/dacpac.scala). A consumer's build would run `dotnet build` on its SQL project here, as in
+  // site/docs/db/dacpac.md; this repo uses the committed fixture dacpac so the examples build needs no .NET SDK.
+  // ---------------------------------------------------------------------------
+
+  def dacpac = Task.Source(moduleDir / os.up / "db" / "test" / "resources" / "dacpac-fixture" / "Fixture.dacpac")
+
+  /** `DacpacInfo.path` and `DacpacInfo.hash` as compile-time constants. Referencing `hash` recompiles the call sites whenever the dacpac's schema changes. */
+  def dacpacInfo = Task {
+    val zip = new java.util.zip.ZipFile(dacpac().path.toIO)
+    val hash =
+      try
+        val model = zip.getInputStream(zip.getEntry("model.xml")).readAllBytes()
+        java.security.MessageDigest.getInstance("SHA-256").digest(model).map(b => f"$b%02x").mkString
+      finally zip.close()
+    val path = dacpac().path.toString.replace('\\', '/')
+    os.write(
+      Task.dest / "DacpacInfo.scala",
+      s"""package dacpacexample
+         |
+         |object DacpacInfo:
+         |  inline val path = "$path"
+         |  inline val hash = "$hash"
+         |""".stripMargin
+    )
+    PathRef(Task.dest)
+  }
+
+  override def generatedSources = super.generatedSources() ++ Seq(dacpacInfo())
 
   /** */
   object vizserver extends ScalaModule:

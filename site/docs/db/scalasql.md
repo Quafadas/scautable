@@ -10,6 +10,8 @@ The compiler needs to know each table's columns. The recommended way to provide 
 | 2. Compile | no | every edit |
 | 3. Run | yes | every run |
 
+On SQL Server, if your schema lives in a SQL project, you can skip the snapshot and read the schema from the project's dacpac instead: see [Schemas from a SQL Server dacpac](dacpac.md).
+
 The examples below use the Postgres [world](https://www.postgresql.org/ftp/projects/pgFoundry/dbsamples/world/) sample database. The same steps work for `H2` and `MsSqlServer`.
 
 ## Project layout
