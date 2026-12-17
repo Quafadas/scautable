@@ -26,6 +26,7 @@ class NotebookSuite extends munit.FunSuite:
   extension (d: DisplayData)
     def data: Map[String, String] =
       d.detailedData.toMap.collect { case (mime, DisplayData.Value.String(s)) => mime -> s }
+  end extension
 
   type Row = (id: Int, name: String, price: Double)
 
