@@ -30,7 +30,9 @@ end SqlServerFixture
 
 object SqlServerFixture:
 
-  /** Floating SQL Server 2022 tag: specific CU tags get withdrawn from MCR, which breaks a pin. If a new CU changes what mssql-jdbc reports, the golden check fails; regenerate with SCAUTABLE_UPDATE_GOLDEN=true. */
+  /** Floating SQL Server 2022 tag: specific CU tags get withdrawn from MCR, which breaks a pin. If a new CU changes what mssql-jdbc reports, the golden check fails; regenerate
+    * with SCAUTABLE_UPDATE_GOLDEN=true.
+    */
   val image = "mcr.microsoft.com/mssql/server:2022-latest"
 
   val database = "Fixture"
