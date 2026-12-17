@@ -30,7 +30,7 @@ Scautable is a Scala 3 project using the mill build tool. It is a lightweight da
 - ALWAYS test CSV functionality after making changes to CSV parsing code
 - Test both JVM and JS targets when making cross-platform changes
 - Run `./mill scautable.test._` to validate all functionality
-- Format code with `./mill mill.scalalib.scalafmt/` before committing
+- Format code with `./mill mill.scalalib.scalafmt/` before committing and pushing
 - Check that examples in `examples/` still compile after core changes
 
 ## Project Structure
