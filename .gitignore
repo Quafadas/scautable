@@ -20,3 +20,4 @@ benchmark_output.txt
 benchmark/resources/benchmark_*.csv
 .cellar/
 cs
+.mcp.json

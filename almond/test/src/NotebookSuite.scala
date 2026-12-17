@@ -19,7 +19,14 @@ class NotebookSuite extends munit.FunSuite:
     def canOutput(): Boolean = true
     def messageIdOpt: Option[String] = None
     def addPayload(payload: String): Unit = ()
+    def clearOutput(waitForNewOutput: Boolean): Unit = ()
   end Recorder
+
+  /** The plain-string MIME entries of a bundle; stringified JSON entries are left out. */
+  extension (d: DisplayData)
+    def data: Map[String, String] =
+      d.detailedData.toMap.collect { case (mime, DisplayData.Value.String(s)) => mime -> s }
+  end extension
 
   type Row = (id: Int, name: String, price: Double)
 
