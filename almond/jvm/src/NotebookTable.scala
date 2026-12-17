@@ -83,7 +83,7 @@ final case class NotebookTable(
 
   /** The full MIME bundle published to the notebook. */
   def displayData: DisplayData =
-    val base = DisplayData(Map("text/html" -> html, "text/plain" -> text))
+    val base = DisplayData.empty.add("text/html", html).add("text/plain", text)
     dataResource.fold(base)(json => base.addStringifiedJson(NotebookTable.DataResourceMime, json))
   end displayData
 
