@@ -3,7 +3,8 @@ name: Dacpac integration
 # Checks the golden live-schema snapshot (db/test/resources/dacpac-fixture/expected-live-schema.json) against a real SQL Server,
 # and reads real rows through DB.tableDacpac / DB.sqlTableDacpac. db.test checks DacpacReader against the golden file on every PR
 # without Docker; this job keeps that file honest and is the only check that generated SQL and decoders work on SQL Server.
-# Every input (driver version, server image tag, fixture) is pinned in the repo, so it runs only when one of them changes, or on demand.
+# It runs only when the driver version, fixture or DB sources change, or on demand. The server image is mssql/server:2022-latest, which
+# can move under us: if the snapshot goes stale on an unrelated PR, see db/itest/README.md.
 
 env:
   FORCE_COLOR: '1'
