@@ -5,6 +5,11 @@
 //| - io.github.quafadas:millSite_mill1_3.9:0.0.59
 //| - com.goyeau::mill-scalafix::0.6.0
 //| - com.lihaoyi::mill-contrib-jmh:$MILL_VERSION
+//| bspScriptIgnore:
+//| - node_modules
+//| - .venv/
+//| - .claude/
+//| - .git/
 
 package build
 

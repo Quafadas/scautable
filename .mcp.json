@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "scautable-metals": {
+      "type": "http",
+      "url": "http://localhost:49625/mcp"
+    }
+  }
+}
